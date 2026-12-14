@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#09080f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ArgonVR — 360° Viewer</title>
+<style>
+  :root {
+    --bg: #09080f;
+    --card: #131120;
+    --card-border: rgba(175, 148, 255, 0.22);
+    --accent: #9b7bff;
+    --accent-hi: #c2a8ff;
+    --text: #f4f2ff;
+    --muted: #a69ec9;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; min-height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+  .hub {
+    max-width: 720px; margin: 0 auto;
+    padding: max(18px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+  }
+  .hero {
+    background: radial-gradient(120% 100% at 50% 0%, rgba(155,123,255,0.22) 0%, rgba(19,17,32,0.92) 70%);
+    border: 1px solid var(--card-border);
+    border-radius: 20px; padding: 22px 18px; margin-bottom: 16px;
+    text-align: center;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 22px; font-weight: 800; letter-spacing: 0.4px;
+  }
+  .brand-spark { color: var(--accent-hi); }
+  .hero-sub {
+    margin: 8px auto 18px; max-width: 440px;
+    font-size: 13px; line-height: 1.45; color: var(--muted);
+  }
+  .actions {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+  }
+  .btn-main, .btn-sec {
+    border-radius: 14px; padding: 12px 18px; font-size: 14px; font-weight: 700;
+    cursor: pointer; border: 1px solid transparent; transition: transform 0.12s ease, opacity 0.15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    flex: 1 1 200px;
+  }
+  .btn-main:active, .btn-sec:active { transform: scale(0.97); }
+  .btn-main {
+    background: linear-gradient(135deg, #8b66ff 0%, #6a45e8 100%);
+    color: #fff; box-shadow: 0 6px 20px rgba(139, 102, 255, 0.32);
+  }
+  .btn-sec {
+    background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.16);
+    color: var(--text);
+  }
+  .drop-hint {
+    margin-top: 12px; font-size: 11px; color: #7f77a3;
+  }
+  .hub.drag-over .hero {
+    border-color: var(--accent-hi);
+    box-shadow: 0 0 0 2px rgba(194,168,255,0.35);
+  }
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 18px 2px 10px;
+  }
+  .sec-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .sec-count { font-size: 12px; color: var(--muted); }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .tile {
+    position: relative; background: var(--card);
+    border: 1px solid rgba(255,255,255,0.09); border-radius: 14px;
+    overflow: hidden; cursor: pointer;
+    transition: border-color 0.15s, transform 0.12s;
+  }
+  .tile:active { transform: scale(0.98); }
+  .tile:hover { border-color: var(--accent); }
+  .tile-thumb {
+    width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block;
+    background: #171428;
+  }
+  .tile-info { padding: 8px 10px; }
+  .tile-name {
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .tile-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .tile-badge {
+    position: absolute; top: 6px; left: 6px;
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 7px;
+    background: rgba(10, 8, 18, 0.8); color: var(--accent-hi);
+    border: 1px solid rgba(194,168,255,0.28);
+  }
+  .tile-del {
+    position: absolute; top: 6px; right: 6px;
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(10,8,18,0.78); color: #ff8f9c;
+    font-size: 13px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .empty {
+    text-align: center; padding: 28px 14px; color: var(--muted);
+    background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.12);
+    border-radius: 16px; font-size: 13px; line-height: 1.5;
+  }
+  .tips {
+    margin-top: 18px; padding: 12px 14px; border-radius: 14px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+    font-size: 12px; color: var(--muted); line-height: 1.5;
+  }
+  .tips b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="hub" id="avrHub">
+  <div class="hero">
+    <div class="brand"><span class="brand-spark">✦</span> ArgonVR</div>
+    <div class="hero-sub">Автономный 360° WebGL-просмотрщик панорам (2:1 и 21:9). Гироскоп, свайп с инерцией, зум и сохранение в локальную библиотеку.</div>
+    <div class="actions">
+      <button class="btn-main" id="btnPick">🌐 Открыть панорамы</button>
+      <button class="btn-sec" id="btnDemo">✨ Демо-сцена 360°</button>
+    </div>
+    <div class="drop-hint">Можно выбрать сразу несколько фото или перетащить файлы прямо сюда</div>
+    <input type="file" id="avrFileInput" accept="image/*" multiple style="display:none">
+  </div>
+
+  <div class="sec-head">
+    <h2>Мои панорамы</h2>
+    <span class="sec-count" id="libCount">0 шт.</span>
+  </div>
+  <div id="libContainer"></div>
+
+  <div class="tips">
+    <b>Управление в VR:</b> свайп - вращение, щипок или ползунок - FOV/зум, кнопка гироскопа - обзор поворотом телефона, двойной тап - скрыть интерфейс.
+  </div>
+</div>
+
+<script id="argon-vr-core">
+
+(function() {
+  if (window.ArgonVR) return;
+
+  // Inject isolated CSS
+  const style = document.createElement("style");
+  style.id = "argon-vr-style";
+  style.textContent = `
+    #argon-vr-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: #07060c;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f4f2ff;
+    }
+    #argon-vr-overlay.active { display: block; }
+    #argon-vr-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .avr-ui {
+      position: absolute;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      z-index: 100001;
+    }
+    #argon-vr-overlay.ui-hidden .avr-ui { opacity: 0; pointer-events: none; }
+    .avr-top {
+      top: 0;
+      padding: max(12px, env(safe-area-inset-top)) 14px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(180deg, rgba(7,6,12,0.78) 0%, rgba(7,6,12,0) 100%);
+    }
+    .avr-meta {
+      pointer-events: auto;
+      min-width: 0;
+      flex: 1;
+    }
+    .avr-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    }
+    .avr-sub {
+      font-size: 11px;
+      color: #b8b2d8;
+      margin-top: 2px;
+    }
+    .avr-btn {
+      pointer-events: auto;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(18, 16, 28, 0.72);
+      color: #f4f2ff;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 12px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .avr-btn:active { transform: scale(0.96); }
+    .avr-btn.on {
+      background: rgba(155, 123, 255, 0.35);
+      border-color: rgba(186, 162, 255, 0.75);
+      color: #fff;
+    }
+    .avr-close {
+      width: 38px;
+      height: 38px;
+      justify-content: center;
+      padding: 0;
+      font-size: 18px;
+      border-radius: 50%;
+      background: rgba(24, 18, 34, 0.82);
+    }
+    .avr-bottom {
+      bottom: 0;
+      padding: 12px 14px max(16px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: linear-gradient(0deg, rgba(7,6,12,0.84) 0%, rgba(7,6,12,0) 100%);
+    }
+    .avr-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+    .avr-pill {
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(18, 16, 28, 0.72);
+      color: #cfc9ec;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .avr-pill.active {
+      background: rgba(155, 123, 255, 0.42);
+      border-color: #c2a8ff;
+      color: #ffffff;
+    }
+    .avr-fov-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      max-width: 200px;
+      background: rgba(18, 16, 28, 0.72);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px;
+      padding: 5px 10px;
+    }
+    .avr-fov-wrap span { font-size: 11px; color: #cfc9ec; white-space: nowrap; }
+    #avrFovSlider {
+      flex: 1;
+      accent-color: #a98bff;
+      height: 4px;
+    }
+    #avrStatusToast {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(14, 12, 24, 0.86);
+      border: 1px solid rgba(175, 148, 255, 0.35);
+      border-radius: 14px;
+      padding: 12px 18px;
+      font-size: 13px;
+      z-index: 100002;
+      display: none;
+      text-align: center;
+      max-width: 82vw;
+    }
+  `;
+  document.head.appendChild(style);
+
+  // Create isolated overlay outside .tabs-nav
+  const overlay = document.createElement("div");
+  overlay.id = "argon-vr-overlay";
+  overlay.innerHTML = `
+    <canvas id="argon-vr-canvas"></canvas>
+    <div id="avrStatusToast"></div>
+    <div id="avrSettingsPanel" style="display:none;position:absolute;top:62px;right:14px;z-index:100003;background:rgba(16,14,26,0.96);border:1px solid rgba(186,162,255,0.38);border-radius:14px;padding:12px 14px;width:242px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:auto;touch-action:manipulation;font-size:12px;color:#f4f2ff;box-shadow:0 8px 28px rgba(0,0,0,0.65);">
+      <div style="font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+        <span>⚙ Настройки VR</span>
+        <button id="avrSetClose" class="avr-btn" style="padding:3px 8px;font-size:12px;">✕</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span>Инверсия Y (вверх/вниз)</span>
+        <button id="avrInvY" class="avr-btn" style="padding:4px 10px;font-size:11px;min-width:54px;">ВЫКЛ</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span>Инверсия X (влево/вправо)</span>
+        <button id="avrInvX" class="avr-btn" style="padding:4px 10px;font-size:11px;min-width:54px;">ВЫКЛ</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span>Инерция свайпа</span>
+        <button id="avrInertia" class="avr-btn on" style="padding:4px 10px;font-size:11px;min-width:54px;">ВКЛ</button>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span>Чувствительность</span>
+          <span id="avrSensVal">1.0x</span>
+        </div>
+        <input type="range" id="avrSensSlider" min="0.4" max="2.5" step="0.1" value="1.0" style="width:100%;accent-color:#a98bff;">
+      </div>
+    </div>
+    <div class="avr-ui avr-top">
+      <div class="avr-meta">
+        <div class="avr-title" id="avrTitle">360° VR Панорама</div>
+        <div class="avr-sub" id="avrSub">Загрузка...</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="avr-btn avr-close" id="avrSettingsBtn" title="Настройки" style="font-size:15px;">⚙</button>
+        <button class="avr-btn avr-close" id="avrCloseBtn" title="Закрыть">✕</button>
+      </div>
+    </div>
+    <div class="avr-ui avr-bottom">
+      <div class="avr-row" id="avrModeRow">
+        <button class="avr-pill" data-mode="0">2:1 • 360°</button>
+        <button class="avr-pill" data-mode="1">21:9 • 360° пояс</button>
+        <button class="avr-pill" data-mode="2">21:9 • 180° купол</button>
+      </div>
+      <div class="avr-row">
+        <button class="avr-btn" id="avrGyroBtn">🧭 Гиро</button>
+        <button class="avr-btn" id="avrResetBtn" title="Сбросить камеру">↺</button>
+        <div class="avr-fov-wrap">
+          <span id="avrFovLabel">75°</span>
+          <input type="range" id="avrFovSlider" min="35" max="110" step="1" value="75">
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  let canvas = document.getElementById("argon-vr-canvas");
+  const titleEl = document.getElementById("avrTitle");
+  const subEl = document.getElementById("avrSub");
+  const toastEl = document.getElementById("avrStatusToast");
+  const gyroBtn = document.getElementById("avrGyroBtn");
+  const resetBtn = document.getElementById("avrResetBtn");
+  const closeBtn = document.getElementById("avrCloseBtn");
+  const fovSlider = document.getElementById("avrFovSlider");
+  const fovLabel = document.getElementById("avrFovLabel");
+  const modeBtns = Array.from(document.querySelectorAll("#avrModeRow .avr-pill"));
+
+  let gl = null;
+  let program = null;
+  let vbo = null;
+  let texture = null;
+  let uLocs = {};
+  let rafId = 0;
+  let active = false;
+  let blobUrl = null;
+  let _openedFromGallery = false;
+  let vrPrefs = { invertY: false, invertX: false, inertia: true, sens: 1.0 };
+  try {
+    const saved = JSON.parse(localStorage.getItem("argon_vr_prefs_v1") || "null");
+    if (saved && typeof saved === "object") vrPrefs = Object.assign(vrPrefs, saved);
+  } catch (_) {}
+  function saveVrPrefs() {
+    try { localStorage.setItem("argon_vr_prefs_v1", JSON.stringify(vrPrefs)); } catch (_) {}
+  }
+
+  // Camera & image state
+  let yaw = 0;
+  let pitch = 0;
+  let velYaw = 0;
+  let velPitch = 0;
+  let fov = 75;
+  let projMode = 0; // 0: 2:1 360, 1: 21:9 360 band, 2: 21:9 180 dome
+  let imgW = 2048;
+  let imgH = 1024;
+  let imgAspect = 2.0;
+
+  // Touch / pointer state
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+  let pinchDist = 0;
+  let lastTapTime = 0;
+
+  // Gyroscope state
+  let gyroEnabled = false;
+  let gyroCalibYaw = null;
+  let gyroMat = new Float32Array([1,0,0, 0,1,0, 0,0,1]);
+  let hasGyroData = false;
+
+  const VS_SRC = `
+    attribute vec2 aPos;
+    varying vec2 vNdc;
+    void main() {
+      vNdc = aPos;
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }
+  `;
+
+  const FS_SRC = `
+    precision highp float;
+    varying vec2 vNdc;
+    uniform sampler2D uTex;
+    uniform mat3 uRot;
+    uniform float uAspect;
+    uniform float uTanHalfFov;
+    uniform float uImgAspect;
+    uniform int uMode;
+
+    const float PI = 3.14159265359;
+    const float TWO_PI = 6.28318530718;
+
+    void main() {
+      vec3 localDir = normalize(vec3(vNdc.x * uAspect * uTanHalfFov, vNdc.y * uTanHalfFov, 1.0));
+      vec3 d = normalize(uRot * localDir);
+
+      float lon = atan(d.x, d.z);
+      float lat = asin(clamp(d.y, -1.0, 1.0));
+
+      vec2 uv;
+      float fade = 1.0;
+
+      if (uMode == 0) {
+        // 2:1 full 360x180 equirectangular
+        uv.x = 0.5 + lon / TWO_PI;
+        uv.y = 0.5 - lat / PI;
+      } else if (uMode == 1) {
+        // 21:9 (or wide) 360 horizontal band with natural vertical proportion
+        float vHalf = clamp(PI / max(uImgAspect, 1.2), 0.35, PI * 0.5);
+        uv.x = 0.5 + lon / TWO_PI;
+        uv.y = 0.5 - lat / (2.0 * vHalf);
+        float outY = max(0.0, max(-uv.y, uv.y - 1.0));
+        fade = 1.0 - smoothstep(0.0, 0.08, outY);
+        uv.y = clamp(uv.y, 0.001, 0.999);
+      } else {
+        // 21:9 180-degree curved dome (great when image is not seamless 360)
+        float hHalf = PI * 0.5;
+        float vHalf = clamp(hHalf / max(uImgAspect, 1.0), 0.32, PI * 0.46);
+        uv.x = 0.5 + lon / (2.0 * hHalf);
+        uv.y = 0.5 - lat / (2.0 * vHalf);
+        float outX = max(0.0, max(-uv.x, uv.x - 1.0));
+        float outY = max(0.0, max(-uv.y, uv.y - 1.0));
+        float outD = max(outX, outY);
+        fade = 1.0 - smoothstep(0.0, 0.05, outD);
+        uv = clamp(uv, 0.001, 0.999);
+      }
+
+      vec3 col = texture2D(uTex, uv).rgb;
+      vec3 bg = vec3(0.035, 0.03, 0.055);
+      gl_FragColor = vec4(mix(bg, col, fade), 1.0);
+    }
+  `;
+
+  function showStatus(msg) {
+    if (!msg) {
+      toastEl.style.display = "none";
+      return;
+    }
+    toastEl.textContent = msg;
+    toastEl.style.display = "block";
+  }
+
+  function setMode(m) {
+    projMode = m;
+    modeBtns.forEach(b => b.classList.toggle("active", Number(b.dataset.mode) === m));
+    updateSub();
+  }
+
+  function updateSub() {
+    const arStr = imgAspect >= 2.15 ? "21:9" : (Math.abs(imgAspect - 2.0) < 0.15 ? "2:1" : imgAspect.toFixed(2) + ":1");
+    const modeNames = ["2:1 360°", "21:9 360° пояс", "21:9 180° купол"];
+    subEl.textContent = imgW + "×" + imgH + " (" + arStr + ") • " + (modeNames[projMode] || "");
+  }
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const err = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error("Shader error: " + err);
+    }
+    return sh;
+  }
+
+  function recreateCanvas() {
+    const fresh = document.createElement("canvas");
+    fresh.id = "argon-vr-canvas";
+    if (canvas && canvas.parentNode) {
+      canvas.parentNode.replaceChild(fresh, canvas);
+    } else {
+      overlay.insertBefore(fresh, overlay.firstChild);
+    }
+    canvas = fresh;
+    bindCanvasEvents(canvas);
+  }
+
+  function initGL() {
+    recreateCanvas();
+    gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: false });
+    if (!gl) throw new Error("WebGL не поддерживается");
+    const vs = compileShader(gl.VERTEX_SHADER, VS_SRC);
+    const fs = compileShader(gl.FRAGMENT_SHADER, FS_SRC);
+    program = gl.createProgram();
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error("Program link error: " + gl.getProgramInfoLog(program));
+    }
+    gl.useProgram(program);
+
+    vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(program, "aPos");
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    uLocs = {
+      uTex: gl.getUniformLocation(program, "uTex"),
+      uRot: gl.getUniformLocation(program, "uRot"),
+      uAspect: gl.getUniformLocation(program, "uAspect"),
+      uTanHalfFov: gl.getUniformLocation(program, "uTanHalfFov"),
+      uImgAspect: gl.getUniformLocation(program, "uImgAspect"),
+      uMode: gl.getUniformLocation(program, "uMode")
+    };
+  }
+
+  function uploadTexture(img) {
+    const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+    let src = img;
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    imgW = w;
+    imgH = h;
+    imgAspect = w / Math.max(1, h);
+
+    if (w > maxTex || h > maxTex) {
+      const scale = Math.min(maxTex / w, maxTex / h);
+      const cw = Math.max(2, Math.floor(w * scale));
+      const ch = Math.max(2, Math.floor(h * scale));
+      const c = document.createElement("canvas");
+      c.width = cw;
+      c.height = ch;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, cw, ch);
+      src = c;
+    }
+
+    if (texture) gl.deleteTexture(texture);
+    texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.uniform1i(uLocs.uTex, 0);
+  }
+
+  function resizeCanvas() {
+    if (!active || !gl) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+    const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      gl.viewport(0, 0, w, h);
+    }
+  }
+
+  // Quaternion helpers for gimbal-lock-free gyro
+  function qMul(a, b) {
+    return [
+      a[3]*b[0] + a[0]*b[3] + a[1]*b[2] - a[2]*b[1],
+      a[3]*b[1] - a[0]*b[2] + a[1]*b[3] + a[2]*b[0],
+      a[3]*b[2] + a[0]*b[1] - a[1]*b[0] + a[2]*b[3],
+      a[3]*b[3] - a[0]*b[0] - a[1]*b[1] - a[2]*b[2]
+    ];
+  }
+
+  function eulerYXZToMat3(y, p) {
+    const cy = Math.cos(y), sy = Math.sin(y);
+    const cp = Math.cos(p), sp = Math.sin(p);
+    // Column-major mat3 = Ry(yaw) * Rx(pitch)
+    return new Float32Array([
+      cy,       0,   -sy,
+      sy * sp,  cp,   cy * sp,
+      sy * cp, -sp,   cy * cp
+    ]);
+  }
+
+  function quatToMat3(q) {
+    const x = q[0], y = q[1], z = q[2], w = q[3];
+    const x2 = x+x, y2 = y+y, z2 = z+z;
+    const xx = x*x2, xy = x*y2, xz = x*z2;
+    const yy = y*y2, yz = y*z2, zz = z*z2;
+    const wx = w*x2, wy = w*y2, wz = w*z2;
+    return new Float32Array([
+      1 - (yy + zz), xy + wz,       xz - wy,
+      xy - wz,       1 - (xx + zz), yz + wx,
+      xz + wy,       yz - wx,       1 - (xx + yy)
+    ]);
+  }
+
+  function mul3(A, B) {
+    const C = [[0,0,0],[0,0,0],[0,0,0]];
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++)
+        C[i][j] = A[i][0]*B[0][j] + A[i][1]*B[1][j] + A[i][2]*B[2][j];
+    return C;
+  }
+
+  function onDeviceOrientation(e) {
+    if (!gyroEnabled || e.alpha == null || e.beta == null || e.gamma == null) return;
+    const deg = Math.PI / 180;
+    const a = e.alpha * deg, b = e.beta * deg, g = e.gamma * deg;
+    const o = ((window.screen && window.screen.orientation ? window.screen.orientation.angle : window.orientation) || 0) * deg;
+
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const cb = Math.cos(b), sb = Math.sin(b);
+    const cg = Math.cos(g), sg = Math.sin(g);
+    const co = Math.cos(o), so = Math.sin(o);
+
+    // W3C R = Rz(alpha) * Rx(beta) * Ry(gamma) * Rz(-screenOrient)
+    const R = mul3(
+      mul3(
+        mul3([[ca,-sa,0],[sa,ca,0],[0,0,1]], [[1,0,0],[0,cb,-sb],[0,sb,cb]]),
+        [[cg,0,sg],[0,1,0],[-sg,0,cg]]
+      ),
+      [[co,so,0],[-so,co,0],[0,0,1]]
+    );
+
+    // Map localDir(x,y,+z) -> device(x,y,-z) and Earth(Ex,Ey,Ez) -> WebGL(Ex,Ez,Ey)
+    let M = [
+      [R[0][0], R[0][1], -R[0][2]],
+      [R[2][0], R[2][1], -R[2][2]],
+      [R[1][0], R[1][1], -R[1][2]]
+    ];
+
+    // Calibrate azimuth on first reading so camera doesn't jump
+    if (gyroCalibYaw === null) {
+      const curAz = Math.atan2(M[0][2], M[2][2]);
+      gyroCalibYaw = yaw - curAz;
+    }
+    const cy = Math.cos(gyroCalibYaw), sy = Math.sin(gyroCalibYaw);
+    M = mul3([[cy,0,sy],[0,1,0],[-sy,0,cy]], M);
+
+    // Column-major Float32Array for WebGL uniformMatrix3fv
+    gyroMat = new Float32Array([
+      M[0][0], M[1][0], M[2][0],
+      M[0][1], M[1][1], M[2][1],
+      M[0][2], M[1][2], M[2][2]
+    ]);
+    hasGyroData = true;
+  }
+
+  function renderFrame() {
+    if (!active || !gl) return;
+    rafId = requestAnimationFrame(renderFrame);
+
+    if (!dragging && !gyroEnabled) {
+      yaw += velYaw;
+      pitch += velPitch;
+      velYaw *= 0.92;
+      velPitch *= 0.92;
+      if (Math.abs(velYaw) < 1e-5) velYaw = 0;
+      if (Math.abs(velPitch) < 1e-5) velPitch = 0;
+    }
+
+    const maxPitch = (projMode === 1) ? (76 * Math.PI / 180) : (89 * Math.PI / 180);
+    if (pitch > maxPitch) pitch = maxPitch;
+    if (pitch < -maxPitch) pitch = -maxPitch;
+    if (projMode === 2) {
+      const maxYaw = 85 * Math.PI / 180;
+      if (yaw > maxYaw) yaw = maxYaw;
+      if (yaw < -maxYaw) yaw = -maxYaw;
+    }
+
+    const rotMat = (gyroEnabled && hasGyroData) ? gyroMat : eulerYXZToMat3(yaw, -pitch);
+
+    gl.uniformMatrix3fv(uLocs.uRot, false, rotMat);
+    gl.uniform1f(uLocs.uAspect, canvas.width / Math.max(1, canvas.height));
+    gl.uniform1f(uLocs.uTanHalfFov, Math.tan((fov * Math.PI / 180) * 0.5));
+    gl.uniform1f(uLocs.uImgAspect, imgAspect);
+    gl.uniform1i(uLocs.uMode, projMode);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  // Touch & mouse handlers
+  function bindCanvasEvents(c) {
+  c.addEventListener("touchstart", function(e) {
+    if (!active) return;
+    if (e.touches.length === 1) {
+      const now = Date.now();
+      if (now - lastTapTime < 280) {
+        overlay.classList.toggle("ui-hidden");
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+      }
+      dragging = true;
+      velYaw = 0;
+      velPitch = 0;
+      lastX = e.touches[0].clientX;
+      lastY = e.touches[0].clientY;
+    } else if (e.touches.length === 2) {
+      dragging = false;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchDist = Math.hypot(dx, dy);
+    }
+  }, { passive: true });
+
+  c.addEventListener("touchmove", function(e) {
+    if (!active) return;
+    if (e.touches.length === 1 && dragging) {
+      const x = e.touches[0].clientX;
+      const y = e.touches[0].clientY;
+      const dx = x - lastX;
+      const dy = y - lastY;
+      lastX = x;
+      lastY = y;
+      const sens = (fov / 75) * 0.0042 * (vrPrefs.sens || 1.0);
+      const dYaw = (vrPrefs.invertX ? dx : -dx) * sens;
+      const dPitch = (vrPrefs.invertY ? -dy : dy) * sens;
+      yaw += dYaw;
+      pitch += dPitch;
+      velYaw = vrPrefs.inertia ? (dYaw * 0.7) : 0;
+      velPitch = vrPrefs.inertia ? (dPitch * 0.7) : 0;
+    } else if (e.touches.length === 2 && pinchDist > 0) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const delta = (pinchDist - dist) * 0.14;
+      pinchDist = dist;
+      fov = Math.max(35, Math.min(110, fov + delta));
+      fovSlider.value = String(Math.round(fov));
+      fovLabel.textContent = Math.round(fov) + "°";
+    }
+  }, { passive: true });
+
+  c.addEventListener("touchend", function(e) {
+    if (e.touches.length === 0) {
+      dragging = false;
+      pinchDist = 0;
+    }
+  }, { passive: true });
+
+  // Mouse fallback (for desktop testing)
+  c.addEventListener("mousedown", function(e) {
+    if (!active) return;
+    dragging = true;
+    velYaw = 0;
+    velPitch = 0;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  });
+  }
+  bindCanvasEvents(canvas);
+  window.addEventListener("mousemove", function(e) {
+    if (!active || !dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    const sens = (fov / 75) * 0.004 * (vrPrefs.sens || 1.0);
+    yaw += (vrPrefs.invertX ? dx : -dx) * sens;
+    pitch += (vrPrefs.invertY ? -dy : dy) * sens;
+  });
+  window.addEventListener("mouseup", function() { dragging = false; });
+
+  // UI controls
+  modeBtns.forEach(b => b.addEventListener("click", function() {
+    setMode(Number(this.dataset.mode));
+  }));
+
+  fovSlider.addEventListener("input", function() {
+    fov = Number(this.value) || 75;
+    fovLabel.textContent = Math.round(fov) + "°";
+  });
+
+  resetBtn.addEventListener("click", function() {
+    yaw = 0;
+    pitch = 0;
+    velYaw = 0;
+    velPitch = 0;
+    fov = 75;
+    fovSlider.value = "75";
+    fovLabel.textContent = "75°";
+    gyroCalibYaw = null;
+  });
+
+  gyroBtn.addEventListener("click", async function() {
+    if (!gyroEnabled) {
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== "granted") return;
+        } catch (_) {}
+      }
+      gyroEnabled = true;
+      gyroCalibYaw = null;
+      hasGyroData = false;
+      gyroBtn.classList.add("on");
+      window.addEventListener("deviceorientation", onDeviceOrientation, true);
+    } else {
+      gyroEnabled = false;
+      gyroBtn.classList.remove("on");
+      window.removeEventListener("deviceorientation", onDeviceOrientation, true);
+    }
+  });
+
+  closeBtn.addEventListener("click", function() {
+    window.ArgonVR.close();
+  });
+
+  const setBtn = document.getElementById("avrSettingsBtn");
+  const setPanel = document.getElementById("avrSettingsPanel");
+  const setClose = document.getElementById("avrSetClose");
+  const chkInvY = document.getElementById("avrInvY");
+  const chkInvX = document.getElementById("avrInvX");
+  const chkInertia = document.getElementById("avrInertia");
+  const sensSlider = document.getElementById("avrSensSlider");
+  const sensVal = document.getElementById("avrSensVal");
+
+  function setToggleBtn(btn, val) {
+    if (!btn) return;
+    btn.textContent = val ? "ВКЛ" : "ВЫКЛ";
+    btn.classList.toggle("on", !!val);
+  }
+  function syncSettingsUI() {
+    setToggleBtn(chkInvY, !!vrPrefs.invertY);
+    setToggleBtn(chkInvX, !!vrPrefs.invertX);
+    setToggleBtn(chkInertia, !!vrPrefs.inertia);
+    if (sensSlider) sensSlider.value = String(vrPrefs.sens || 1.0);
+    if (sensVal) sensVal.textContent = Number(vrPrefs.sens || 1.0).toFixed(1) + "x";
+  }
+  syncSettingsUI();
+
+  if (setBtn && setPanel) {
+    setBtn.addEventListener("click", function(e) {
+      e.stopPropagation();
+      setPanel.style.display = (setPanel.style.display === "none") ? "block" : "none";
+    });
+  }
+  if (setClose && setPanel) {
+    setClose.addEventListener("click", function(e) { e.stopPropagation(); setPanel.style.display = "none"; });
+  }
+  if (chkInvY) chkInvY.addEventListener("click", function(e) {
+    e.stopPropagation();
+    vrPrefs.invertY = !vrPrefs.invertY;
+    saveVrPrefs();
+    syncSettingsUI();
+  });
+  if (chkInvX) chkInvX.addEventListener("click", function(e) {
+    e.stopPropagation();
+    vrPrefs.invertX = !vrPrefs.invertX;
+    saveVrPrefs();
+    syncSettingsUI();
+  });
+  if (chkInertia) chkInertia.addEventListener("click", function(e) {
+    e.stopPropagation();
+    vrPrefs.inertia = !vrPrefs.inertia;
+    saveVrPrefs();
+    syncSettingsUI();
+  });
+  if (sensSlider) sensSlider.oninput = function() {
+    vrPrefs.sens = Number(this.value) || 1.0;
+    if (sensVal) sensVal.textContent = vrPrefs.sens.toFixed(1) + "x";
+    saveVrPrefs();
+  };
+
+  async function loadBlobFromArgonFS(relPath) {
+    const ext = (String(relPath).split(".").pop() || "jpg").toLowerCase();
+    const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : (ext === "webp" ? "image/webp" : "image/png");
+    const cleanRel = String(relPath).replace(/^file:\/\/\/sdcard\/Agent\/?/, "").replace(/^\/sdcard\/Agent\/?/, "").replace(/^\/+/, "");
+    const absPath = String(relPath).startsWith("/") ? String(relPath) : ("/sdcard/Agent/" + cleanRel);
+    const B = window.AndroidBridge || window.Bridge;
+
+    if (B && typeof B.getFileStatJson === "function" && typeof B.readFileChunkB64 === "function") {
+      let st = {};
+      try { st = JSON.parse(B.getFileStatJson(absPath) || "{}"); } catch (_) {}
+      if (!st.ok || !st.exists) { try { st = JSON.parse(B.getFileStatJson(cleanRel) || "{}"); } catch (_) {} }
+      if (st.ok && st.exists && Number(st.size || 0) > 0) {
+        const realPath = st.path || absPath;
+        const totalSize = Number(st.size);
+        const CHUNK = 1048576; // 1 MB chunks, zero 32MB limit
+        const parts = [];
+        for (let offset = 0, idx = 0; offset < totalSize; offset += CHUNK, idx++) {
+          if (!active) throw new Error("Отменено");
+          const want = Math.min(CHUNK, totalSize - offset);
+          const rawCh = String(B.readFileChunkB64(realPath, String(offset), want) || "").trim();
+          const b64Ch = rawCh.charAt(0) === "{" ? String(JSON.parse(rawCh).b64 || "") : rawCh;
+          if (!b64Ch) throw new Error("Пустой чанк на смещении " + offset);
+          const bin = atob(b64Ch);
+          const u8 = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+          parts.push(u8);
+          if (totalSize > 4194304 && (idx % 3 === 0 || offset + want >= totalSize)) {
+            const pct = Math.min(100, Math.round(((offset + want) / totalSize) * 100));
+            showStatus("⏳ Читаю панораму (" + (totalSize / 1048576).toFixed(1) + " МБ)... " + pct + "%");
+            await new Promise(function(r) { setTimeout(r, 0); });
+          }
+        }
+        showStatus("⏳ Декодирую 8K текстуру...");
+        await new Promise(function(r) { setTimeout(r, 0); });
+        return new Blob(parts, { type: mime });
+      }
+    }
+
+    if (window.ArgonFS && typeof window.ArgonFS.readBytes === "function") {
+      const bytes = window.ArgonFS.readBytes(cleanRel);
+      if (bytes && bytes.length > 0) {
+        return new Blob([bytes], { type: mime });
+      }
+    }
+    throw new Error("Не удалось прочитать файл: " + relPath);
+  }
+
+  function closeViewer(silent) {
+    const returnToGal = !silent && _openedFromGallery;
+    _openedFromGallery = false;
+    active = false;
+    const sp = document.getElementById("avrSettingsPanel");
+    if (sp) sp.style.display = "none";
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    window.removeEventListener("resize", resizeCanvas);
+    if (gyroEnabled) {
+      gyroEnabled = false;
+      gyroBtn.classList.remove("on");
+      window.removeEventListener("deviceorientation", onDeviceOrientation, true);
+    }
+    if (gl) {
+      try {
+        if (texture) { gl.deleteTexture(texture); texture = null; }
+        if (vbo) { gl.deleteBuffer(vbo); vbo = null; }
+        if (program) { gl.deleteProgram(program); program = null; }
+        const loseExt = gl.getExtension("WEBGL_lose_context");
+        if (loseExt) loseExt.loseContext();
+      } catch (_) {}
+      gl = null;
+    }
+    if (blobUrl) {
+      try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+      blobUrl = null;
+    }
+    overlay.classList.remove("active", "ui-hidden");
+    showStatus("");
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(function(){});
+      }
+    } catch (_) {}
+    if (returnToGal) {
+      const m = document.getElementById("argon-vr-gallery-modal");
+      if (m) m.classList.add("show");
+    }
+  }
+
+  async function openViewer(source, opts) {
+    opts = opts || {};
+    const fromGal = !!opts.fromGallery;
+    closeViewer(true);
+    _openedFromGallery = fromGal;
+    active = true;
+    yaw = 0;
+    pitch = 0;
+    velYaw = 0;
+    velPitch = 0;
+    fov = 75;
+    fovSlider.value = "75";
+    fovLabel.textContent = "75°";
+
+    overlay.classList.add("active");
+    titleEl.textContent = opts.title || (typeof source === "string" ? source.split("/").pop() : (source && source.name) || "360° VR Панорама");
+    subEl.textContent = "Загрузка текстуры...";
+    showStatus("⏳ Загружаю панораму...");
+
+    try {
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function(){});
+      }
+    } catch (_) {}
+
+    try {
+      let url = null;
+      if (source instanceof Blob) {
+        blobUrl = URL.createObjectURL(source);
+        url = blobUrl;
+      } else if (typeof source === "string") {
+        if (/^(blob:|data:|https?:|file:)/i.test(source)) {
+          url = source;
+        } else {
+          const blob = await loadBlobFromArgonFS(source);
+          blobUrl = URL.createObjectURL(blob);
+          url = blobUrl;
+        }
+      } else {
+        throw new Error("Неизвестный источник панорамы");
+      }
+
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      await new Promise(function(resolve, reject) {
+        img.onload = resolve;
+        img.onerror = function() { reject(new Error("Ошибка декодирования изображения")); };
+        img.src = url;
+      });
+
+      if (!active) return;
+      initGL();
+      resizeCanvas();
+      uploadTexture(img);
+
+      // Auto-detect format: 21:9 (>= 2.15) -> mode 1 (21:9 360 band), else mode 0 (2:1 360)
+      if (opts.mode != null) {
+        setMode(opts.mode);
+      } else if (imgAspect >= 2.15) {
+        setMode(1);
+      } else {
+        setMode(0);
+      }
+
+      showStatus("");
+      window.addEventListener("resize", resizeCanvas);
+      renderFrame();
+    } catch (err) {
+      showStatus("❌ " + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  window.ArgonVR = {
+    open: openViewer,
+    close: closeViewer,
+    setMode: setMode,
+    openGalleryPicker: function() {
+      if (window.ArgonVRHub) window.ArgonVRHub.pickFiles();
+    }
+  };
+})();
+
+</script>
+
+<script id="argon-vr-hub">
+(function() {
+  const DB_NAME = "ArgonVR_Standalone_DB";
+  const STORE = "panos";
+  const fileInput = document.getElementById("avrFileInput");
+  const libContainer = document.getElementById("libContainer");
+  const libCount = document.getElementById("libCount");
+  const hubEl = document.getElementById("avrHub");
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) {
+          db.createObjectStore(STORE, { keyPath: "id" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function dbGetAll() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const req = tx.objectStore(STORE).getAll();
+      req.onsuccess = () => resolve((req.result || []).sort((a, b) => b.ts - a.ts));
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function dbPut(item) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(item);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function dbDelete(id) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function makeThumbAndMeta(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth, h = img.naturalHeight;
+        const cw = 360, ch = Math.max(120, Math.round(cw * (h / w)));
+        const c = document.createElement("canvas");
+        c.width = cw; c.height = Math.min(240, ch);
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const thumb = c.toDataURL("image/jpeg", 0.72);
+        URL.revokeObjectURL(url);
+        resolve({ w, h, thumb });
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Не удалось прочитать " + file.name));
+      };
+      img.src = url;
+    });
+  }
+
+  async function renderLibrary() {
+    let items = [];
+    try { items = await dbGetAll(); } catch (_) { items = []; }
+    libCount.textContent = items.length + " шт.";
+    if (!items.length) {
+      libContainer.innerHTML = '<div class="empty">Библиотека пока пуста.<br>Нажми «Открыть панорамы» или запусти «Демо-сцену 360°».</div>';
+      return;
+    }
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    for (const it of items) {
+      const ratio = it.w && it.h ? (it.w / it.h) : 2;
+      const badge = ratio >= 2.15 ? "21:9" : "360°";
+      const card = document.createElement("div");
+      card.className = "tile";
+      card.innerHTML =
+        '<img class="tile-thumb" src="' + it.thumb + '" alt="">' +
+        '<span class="tile-badge">' + badge + '</span>' +
+        '<button class="tile-del" title="Удалить">×</button>' +
+        '<div class="tile-info">' +
+          '<div class="tile-name"></div>' +
+          '<div class="tile-meta">' + (it.w || "?") + '×' + (it.h || "?") + ' · ' + ((it.size || 0) / 1048576).toFixed(1) + ' МБ</div>' +
+        '</div>';
+      card.querySelector(".tile-name").textContent = it.name || "Панорама";
+      card.querySelector(".tile-del").addEventListener("click", async (e) => {
+        e.stopPropagation();
+        await dbDelete(it.id);
+        renderLibrary();
+      });
+      card.addEventListener("click", () => {
+        if (window.ArgonVR) window.ArgonVR.open(it.blob, { title: it.name });
+      });
+      grid.appendChild(card);
+    }
+    libContainer.innerHTML = "";
+    libContainer.appendChild(grid);
+  }
+
+  async function handleFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => f.type.startsWith("image/"));
+    if (!files.length) return;
+    let firstFile = null;
+    for (const f of files) {
+      if (!firstFile) firstFile = f;
+      try {
+        const meta = await makeThumbAndMeta(f);
+        await dbPut({
+          id: Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+          name: f.name,
+          size: f.size,
+          w: meta.w,
+          h: meta.h,
+          thumb: meta.thumb,
+          blob: f,
+          ts: Date.now()
+        });
+      } catch (_) {}
+    }
+    await renderLibrary();
+    if (firstFile && window.ArgonVR) {
+      window.ArgonVR.open(firstFile, { title: firstFile.name });
+    }
+  }
+
+  function generateDemoPano() {
+    const w = 2048, h = 1024;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+
+    // Sky-to-ground equirectangular gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0.0, "#050410");
+    grad.addColorStop(0.32, "#130d2e");
+    grad.addColorStop(0.49, "#3b1d6a");
+    grad.addColorStop(0.50, "#c2a8ff");
+    grad.addColorStop(0.52, "#1c1338");
+    grad.addColorStop(1.0, "#070512");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Stars in upper hemisphere
+    for (let i = 0; i < 650; i++) {
+      const x = Math.random() * w;
+      const y = Math.random() * (h * 0.48);
+      const r = Math.random() * 1.8 + 0.4;
+      ctx.fillStyle = "rgba(244,242,255," + (0.25 + Math.random() * 0.75) + ")";
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Neon cyber grid on lower hemisphere
+    ctx.strokeStyle = "rgba(155, 123, 255, 0.32)";
+    ctx.lineWidth = 2;
+    for (let x = 0; x <= w; x += 64) {
+      ctx.beginPath(); ctx.moveTo(x, h * 0.5); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = h * 0.5; y <= h; y += 36) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    // Subtle compass markers along horizon
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = "bold 38px sans-serif";
+    ctx.textAlign = "center";
+    const labels = [
+      [0.0, "N · 0°"], [0.25, "E · 90°"], [0.5, "S · 180°"], [0.75, "W · 270°"]
+    ];
+    for (const [pos, txt] of labels) {
+      ctx.fillText(txt, pos * w + 120, h * 0.47);
+    }
+
+    c.toBlob(blob => {
+      if (blob && window.ArgonVR) {
+        window.ArgonVR.open(blob, { title: "ArgonVR Демо 360°", mode: 0 });
+      }
+    }, "image/jpeg", 0.92);
+  }
+
+  document.getElementById("btnPick").addEventListener("click", () => fileInput.click());
+  document.getElementById("btnDemo").addEventListener("click", generateDemoPano);
+  fileInput.addEventListener("change", (e) => {
+    handleFiles(e.target.files);
+    fileInput.value = "";
+  });
+
+  hubEl.addEventListener("dragover", (e) => { e.preventDefault(); hubEl.classList.add("drag-over"); });
+  hubEl.addEventListener("dragleave", () => hubEl.classList.remove("drag-over"));
+  hubEl.addEventListener("drop", (e) => {
+    e.preventDefault(); hubEl.classList.remove("drag-over");
+    handleFiles(e.dataTransfer.files);
+  });
+
+  window.ArgonVRHub = { pickFiles: () => fileInput.click() };
+  renderLibrary();
+})();
+</script>
+</body>
+</html>
