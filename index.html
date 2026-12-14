@@ -89,9 +89,20 @@
   }
   .tile:active { transform: scale(0.98); }
   .tile:hover { border-color: var(--accent); }
+  .tile.loading { opacity: 0.72; pointer-events: none; }
   .tile-thumb {
     width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block;
     background: #171428;
+  }
+  .tile-thumb-placeholder {
+    width: 100%; aspect-ratio: 16 / 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px;
+    background: radial-gradient(circle at 50% 35%, rgba(155,123,255,0.24), rgba(23,20,40,0.95) 75%);
+    color: var(--accent-hi); font-size: 22px;
+  }
+  .tile-thumb-placeholder span {
+    font-size: 10px; font-weight: 600; color: var(--muted);
   }
   .tile-info { padding: 8px 10px; }
   .tile-name {
@@ -104,6 +115,10 @@
     font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 7px;
     background: rgba(10, 8, 18, 0.8); color: var(--accent-hi);
     border: 1px solid rgba(194,168,255,0.28);
+  }
+  .tile-badge.cached {
+    color: #9effc4;
+    border-color: rgba(158,255,196,0.35);
   }
   .tile-del {
     position: absolute; top: 6px; right: 6px;
@@ -1101,6 +1116,7 @@
 (function() {
   const DB_NAME = "ArgonVR_Standalone_DB";
   const STORE = "panos";
+  const PRESET_STORE = "presets_cache";
   const fileInput = document.getElementById("avrFileInput");
   const libContainer = document.getElementById("libContainer");
   const libCount = document.getElementById("libCount");
@@ -1108,11 +1124,14 @@
 
   function openDB() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, 2);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) {
           db.createObjectStore(STORE, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(PRESET_STORE)) {
+          db.createObjectStore(PRESET_STORE, { keyPath: "name" });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -1120,31 +1139,41 @@
     });
   }
 
-  async function dbGetAll() {
+  async function dbGetAll(storeName = STORE) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, "readonly");
-      const req = tx.objectStore(STORE).getAll();
-      req.onsuccess = () => resolve((req.result || []).sort((a, b) => b.ts - a.ts));
+      const tx = db.transaction(storeName, "readonly");
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.ts || 0) - (a.ts || 0)));
       req.onerror = () => reject(req.error);
     });
   }
 
-  async function dbPut(item) {
+  async function dbGet(storeName, key) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put(item);
+      const tx = db.transaction(storeName, "readonly");
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function dbPut(item, storeName = STORE) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).put(item);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
   }
 
-  async function dbDelete(id) {
+  async function dbDelete(id, storeName = STORE) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).delete(id);
+      const tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).delete(id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
@@ -1175,7 +1204,7 @@
 
   async function renderLibrary() {
     let items = [];
-    try { items = await dbGetAll(); } catch (_) { items = []; }
+    try { items = await dbGetAll(STORE); } catch (_) { items = []; }
     libCount.textContent = items.length + " шт.";
     if (!items.length) {
       libContainer.innerHTML = '<div class="empty">Библиотека пока пуста.<br>Нажми «Открыть панорамы» или запусти «Демо-сцену 360°».</div>';
@@ -1199,10 +1228,8 @@
       card.querySelector(".tile-name").textContent = it.name || "Панорама";
       card.querySelector(".tile-del").addEventListener("click", async (e) => {
         e.stopPropagation();
-        await dbDelete(it.id);
-      
-
-  renderLibrary();
+        await dbDelete(it.id, STORE);
+        renderLibrary();
       });
       card.addEventListener("click", () => {
         if (window.ArgonVR) window.ArgonVR.open(it.blob, { title: it.name });
@@ -1230,7 +1257,7 @@
           thumb: meta.thumb,
           blob: f,
           ts: Date.now()
-        });
+        }, STORE);
       } catch (_) {}
     }
     await renderLibrary();
@@ -1311,7 +1338,6 @@
 
   window.ArgonVRHub = { pickFiles: () => fileInput.click() };
 
-
   renderLibrary();
 
   async function renderPresets() {
@@ -1323,9 +1349,36 @@
       const res = await fetch("https://api.github.com/repos/Bkusnisup/argonvr/contents/panos");
       if (!res.ok) throw new Error("HTTP " + res.status);
       const list = await res.json();
-      const imgs = (Array.isArray(list) ? list : []).filter(f =>
+      const entries = Array.isArray(list) ? list : [];
+      const imgs = entries.filter(f =>
         f.type === "file" && /\.(jpe?g|png|webp)$/i.test(f.name)
       );
+
+      // Optional: if panos/thumbs/ exists and contains lightweight previews (<= 550 KB), use them
+      const thumbMap = new Map();
+      const hasThumbsDir = entries.some(f => f.type === "dir" && f.name === "thumbs");
+      if (hasThumbsDir) {
+        try {
+          const tRes = await fetch("https://api.github.com/repos/Bkusnisup/argonvr/contents/panos/thumbs");
+          if (tRes.ok) {
+            const tList = await tRes.json();
+            for (const tf of (Array.isArray(tList) ? tList : [])) {
+              if (tf.type === "file" && (!tf.size || tf.size <= 550000)) {
+                const stem = tf.name.replace(/\.[^.]+$/, "").toLowerCase();
+                thumbMap.set(stem, "panos/thumbs/" + encodeURIComponent(tf.name));
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      // Load locally cached presets so already downloaded scenes open offline & show saved thumbs
+      const cachedMap = new Map();
+      try {
+        const cachedList = await dbGetAll(PRESET_STORE);
+        for (const c of cachedList) cachedMap.set(c.name, c);
+      } catch (_) {}
+
       if (countEl) countEl.textContent = imgs.length + " шт.";
       if (!imgs.length) {
         grid.innerHTML = '<div class="empty" style="grid-column:1/-1">В папке panos/ пока нет картинок.</div>';
@@ -1334,24 +1387,83 @@
       grid.innerHTML = "";
       for (const it of imgs) {
         const title = it.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+        const stem = it.name.replace(/\.[^.]+$/, "").toLowerCase();
         const src = "panos/" + encodeURIComponent(it.name);
+        const cached = cachedMap.get(it.name);
+        const thumbSrc = (cached && cached.thumb) || thumbMap.get(stem) || "";
+
         const card = document.createElement("div");
         card.className = "tile";
+
+        const mediaHtml = thumbSrc
+          ? '<img class="tile-thumb" src="' + thumbSrc + '" alt="" loading="lazy">'
+          : '<div class="tile-thumb-placeholder">🌐<span>Нажмите для загрузки</span></div>';
+
+        const badgeHtml = cached
+          ? '<span class="tile-badge cached">✓ В кэше</span>'
+          : '<span class="tile-badge">360°</span>';
+
+        const delHtml = cached
+          ? '<button class="tile-del" title="Удалить из кэша">×</button>'
+          : '';
+
+        const sizeStr = it.size ? (it.size / 1048576).toFixed(1) + " МБ" : "Сцена";
+        const metaStr = cached
+          ? (cached.w && cached.h ? cached.w + "×" + cached.h + " · " : "") + sizeStr
+          : "Не скачано · " + sizeStr;
+
         card.innerHTML =
-          '<img class="tile-thumb" src="' + src + '" alt="" loading="lazy">' +
-          '<span class="tile-badge">360°</span>' +
+          mediaHtml +
+          badgeHtml +
+          delHtml +
           '<div class="tile-info">' +
             '<div class="tile-name"></div>' +
-            '<div class="tile-meta">' + (it.size ? (it.size / 1048576).toFixed(1) + ' МБ' : 'Сцена') + '</div>' +
+            '<div class="tile-meta">' + metaStr + '</div>' +
           '</div>';
         card.querySelector(".tile-name").textContent = title;
+
+        const delBtn = card.querySelector(".tile-del");
+        if (delBtn) {
+          delBtn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            await dbDelete(it.name, PRESET_STORE);
+            renderPresets();
+          });
+        }
+
         card.addEventListener("click", async () => {
+          const existing = await dbGet(PRESET_STORE, it.name).catch(() => null);
+          if (existing && existing.blob) {
+            if (window.ArgonVR) window.ArgonVR.open(existing.blob, { title });
+            return;
+          }
+          const metaEl = card.querySelector(".tile-meta");
+          const prevMeta = metaEl.textContent;
+          card.classList.add("loading");
+          metaEl.textContent = "⏳ Загрузка (" + sizeStr + ")...";
           try {
             const r = await fetch(src);
             if (!r.ok) throw new Error("HTTP " + r.status);
             const blob = await r.blob();
+            try {
+              const meta = await makeThumbAndMeta(blob);
+              await dbPut({
+                name: it.name,
+                w: meta.w,
+                h: meta.h,
+                thumb: meta.thumb,
+                blob: blob,
+                ts: Date.now()
+              }, PRESET_STORE);
+              renderPresets();
+            } catch (_) {
+              card.classList.remove("loading");
+              metaEl.textContent = prevMeta;
+            }
             if (window.ArgonVR) window.ArgonVR.open(blob, { title });
           } catch (err) {
+            card.classList.remove("loading");
+            metaEl.textContent = prevMeta;
             alert("Не удалось загрузить: " + it.name);
           }
         });
