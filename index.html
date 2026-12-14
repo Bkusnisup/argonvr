@@ -1359,40 +1359,6 @@
 
   window.ArgonVRHub = { pickFiles: () => fileInput.click() };
 
-  const PRESETS = [
-    { file: "panos/scene1.jpg", title: "Киберпанк-ночь", badge: "21:9" },
-    { file: "panos/scene2.jpg", title: "Северное сияние", badge: "21:9" },
-    { file: "panos/scene3.jpg", title: "Орбита Земли", badge: "21:9" }
-  ];
-
-  function renderPresets() {
-    const grid = document.getElementById("presetsGrid");
-    if (!grid) return;
-    grid.innerHTML = "";
-    for (const pr of PRESETS) {
-      const card = document.createElement("div");
-      card.className = "tile";
-      card.innerHTML =
-        '<img class="tile-thumb" src="' + pr.file + '" alt="" loading="lazy">' +
-        '<span class="tile-badge">' + pr.badge + '</span>' +
-        '<div class="tile-info">' +
-          '<div class="tile-name">' + pr.title + '</div>' +
-          '<div class="tile-meta">Встроенная сцена</div>' +
-        '</div>';
-      card.addEventListener("click", async () => {
-        try {
-          const res = await fetch(pr.file);
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const blob = await res.blob();
-          if (window.ArgonVR) window.ArgonVR.open(blob, { title: pr.title });
-        } catch (err) {
-          alert("Не удалось загрузить сцену: " + pr.file);
-        }
-      });
-      grid.appendChild(card);
-    }
-  }
-  renderPresets();
 
   renderLibrary();
 })();
