@@ -1201,54 +1201,6 @@
         e.stopPropagation();
         await dbDelete(it.id);
       
-  async function renderPresets() {
-    const grid = document.getElementById("presetsGrid");
-    const countEl = document.getElementById("presetsCount");
-    if (!grid) return;
-    grid.innerHTML = '<div class="empty" style="grid-column:1/-1;padding:16px">Загружаю список сцен...</div>';
-    try {
-      const res = await fetch("https://api.github.com/repos/Bkusnisup/argonvr/contents/panos");
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const list = await res.json();
-      const imgs = (Array.isArray(list) ? list : []).filter(f =>
-        f.type === "file" && /\.(jpe?g|png|webp)$/i.test(f.name)
-      );
-      if (countEl) countEl.textContent = imgs.length + " шт.";
-      if (!imgs.length) {
-        grid.innerHTML = '<div class="empty" style="grid-column:1/-1">В папке panos/ пока нет картинок.</div>';
-        return;
-      }
-      grid.innerHTML = "";
-      for (const it of imgs) {
-        const title = it.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
-        const src = "panos/" + encodeURIComponent(it.name);
-        const card = document.createElement("div");
-        card.className = "tile";
-        card.innerHTML =
-          '<img class="tile-thumb" src="' + src + '" alt="" loading="lazy">' +
-          '<span class="tile-badge">360°</span>' +
-          '<div class="tile-info">' +
-            '<div class="tile-name"></div>' +
-            '<div class="tile-meta">' + (it.size ? (it.size / 1048576).toFixed(1) + ' МБ' : 'Сцена') + '</div>' +
-          '</div>';
-        card.querySelector(".tile-name").textContent = title;
-        card.addEventListener("click", async () => {
-          try {
-            const r = await fetch(src);
-            if (!r.ok) throw new Error("HTTP " + r.status);
-            const blob = await r.blob();
-            if (window.ArgonVR) window.ArgonVR.open(blob, { title });
-          } catch (err) {
-            alert("Не удалось загрузить: " + it.name);
-          }
-        });
-        grid.appendChild(card);
-      }
-    } catch (e) {
-      grid.innerHTML = '<div class="empty" style="grid-column:1/-1">Не удалось получить список из panos/</div>';
-    }
-  }
-  renderPresets();
 
   renderLibrary();
       });
@@ -1361,6 +1313,56 @@
 
 
   renderLibrary();
+
+  async function renderPresets() {
+    const grid = document.getElementById("presetsGrid");
+    const countEl = document.getElementById("presetsCount");
+    if (!grid) return;
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1;padding:16px">Загружаю список сцен...</div>';
+    try {
+      const res = await fetch("https://api.github.com/repos/Bkusnisup/argonvr/contents/panos");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const list = await res.json();
+      const imgs = (Array.isArray(list) ? list : []).filter(f =>
+        f.type === "file" && /\.(jpe?g|png|webp)$/i.test(f.name)
+      );
+      if (countEl) countEl.textContent = imgs.length + " шт.";
+      if (!imgs.length) {
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1">В папке panos/ пока нет картинок.</div>';
+        return;
+      }
+      grid.innerHTML = "";
+      for (const it of imgs) {
+        const title = it.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+        const src = "panos/" + encodeURIComponent(it.name);
+        const card = document.createElement("div");
+        card.className = "tile";
+        card.innerHTML =
+          '<img class="tile-thumb" src="' + src + '" alt="" loading="lazy">' +
+          '<span class="tile-badge">360°</span>' +
+          '<div class="tile-info">' +
+            '<div class="tile-name"></div>' +
+            '<div class="tile-meta">' + (it.size ? (it.size / 1048576).toFixed(1) + ' МБ' : 'Сцена') + '</div>' +
+          '</div>';
+        card.querySelector(".tile-name").textContent = title;
+        card.addEventListener("click", async () => {
+          try {
+            const r = await fetch(src);
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            const blob = await r.blob();
+            if (window.ArgonVR) window.ArgonVR.open(blob, { title });
+          } catch (err) {
+            alert("Не удалось загрузить: " + it.name);
+          }
+        });
+        grid.appendChild(card);
+      }
+    } catch (e) {
+      grid.innerHTML = '<div class="empty" style="grid-column:1/-1">Не удалось получить список из panos/</div>';
+    }
+  }
+  renderPresets();
+
 })();
 </script>
 </body>
